@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>نظام حسابات المدير - ملف واحد (احترافي)</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#fff; --accent:#0f62fe; --danger:#dc3545; --muted:#6b7280;
+    --glass: rgba(255,255,255,0.7)
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:var(--bg); margin:0; color:#0f172a; direction:rtl}
+  .wrap{max-width:1100px;margin:18px auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  header h1{margin:0;font-size:20px}
+  header .small{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 8px 30px rgba(2,6,23,0.06);margin-bottom:12px}
+  .topbar{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid #e6e9ef;padding:8px 10px;border-radius:8px;background:#fff;cursor:pointer}
+  .btn.primary{background:var(--accent);color:#fff;border:none}
+  .btn.danger{background:var(--danger);color:#fff;border:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px;border-bottom:1px solid #f1f5f9;text-align:right}
+  input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef}
+  .muted{color:var(--muted);font-size:13px}
+  .hidden{display:none}
+  .form-row{display:flex;gap:8px;align-items:center}
+  .form-row label{min-width:110px;color:var(--muted)}
+  footer{margin-top:10px;text-align:center;color:var(--muted);font-size:13px}
+  @media(max-width:600px){ .form-row{flex-direction:column;align-items:stretch} .form-row label{min-width:0} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>نظام حسابات المدير — ملف واحد</h1>
+      <div class="small">خاص بالمدير فقط — يخزن محليًا بـ IndexedDB</div>
+    </div>
+    <div class="topbar">
+      <button id="navDashboard" class="btn primary">لوحة</button>
+      <button id="navItems" class="btn">الأصناف</button>
+      <button id="navSales" class="btn">مبيعات</button>
+      <button id="navPurchases" class="btn">مشتريات</button>
+      <button id="navExpenses" class="btn">مصروفات</button>
+      <button id="navReports" class="btn">تقارير</button>
+      <button id="navBackup" class="btn">نسخ/استرجاع</button>
+      <button id="navSettings" class="btn">إعدادات</button>
+      <button id="btnLogout" class="btn danger hidden">خروج</button>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <section id="loginCard" class="card">
+    <h2>تسجيل دخول المدير</h2>
+    <div class="muted">اسم المستخدم: <strong>admin</strong></div>
+    <div style="margin-top:10px">
+      <div class="form-row"><label>كلمة المرور</label><input id="pwdInput" type="password" placeholder="ادخل كلمة المرور"></div>
+      <div style="margin-top:10px"><button id="btnLogin" class="btn primary">دخول</button> <button id="btnInit" class="btn">تهيئة DB (أول تشغيل)</button></div>
+      <div class="muted" style="margin-top:8px">كلمة المرور الافتراضية: <code>admin123</code>. غيّرها فوراً من الإعدادات.</div>
+    </div>
+  </section>
+
+  <!-- Main area -->
+  <main id="mainArea" class="hidden">
+
+    <!-- Dashboard -->
+    <section id="viewDashboard" class="card hidden">
+      <h3>لوحة التحكم</h3>
+      <div class="grid" style="margin-top:12px" id="dashCards"></div>
+    </section>
+
+    <!-- Items -->
+    <section id="viewItems" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>الأصناف</h3>
+        <div style="display:flex;gap:8px">
+          <button id="btnAddItem" class="btn primary">إضافة</button>
+          <button id="btnExportItems" class="btn">تصدير CSV</button>
+        </div>
+      </div>
+      <div id="itemsTable" style="margin-top:12px"></div>
+
+      <div id="itemForm" class="hidden" style="margin-top:12px">
+        <h4 id="itemFormTitle">إضافة صنف</h4>
+        <div style="margin-top:8px">
+          <div class="form-row"><label>الاسم</label><input id="it_name"></div>
+          <div class="form-row"><label>الكود</label><input id="it_code"></div>
+          <div class="form-row"><label>الفئة</label><input id="it_cat"></div>
+          <div class="form-row"><label>الماركة</label><input id="it_brand"></div>
+          <div class="form-row"><label>التكلفة</label><input id="it_cost" type="number" step="0.01"></div>
+          <div class="form-row"><label>سعر البيع</label><input id="it_price" type="number" step="0.01"></div>
+          <div class="form-row"><label>المخزون</label><input id="it_stock" type="number"></div>
+          <div class="form-row"><label>حد الإعادة</label><input id="it_threshold" type="number"></div>
+          <div class="form-row" style="align-items:flex-start"><label>ميتا</label><textarea id="it_meta" rows="2" placeholder="مقاسات/ألوان (نص)"></textarea></div>
+          <div style="margin-top:8px"><button id="btnSaveItem" class="btn primary">حفظ</button> <button id="btnCancelItem" class="btn">إلغاء</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sales -->
+    <section id="viewSales" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>المبيعات</h3>
+        <div style="display:flex;gap:8px"><button id="btnNewSale" class="btn primary">بيع جديد</button> <button id="btnExportSales" class="btn">تصدير CSV</button></div>
+      </div>
+      <div id="salesList" style="margin-top:12px"></div>
+
+      <div id="saleForm" class="hidden" style="margin-top:12px">
+        <h4>نموذج بيع</h4>
+        <div id="saleLines"></div>
+        <div style="margin-top:8px"><button id="btnAddSaleLine" class="btn">إضافة سطر</button> <button id="btnSaveSale" class="btn primary">حفظ البيع</button> <button id="btnCancelSale" class="btn">إلغاء</button></div>
+      </div>
+    </section>
+
+    <!-- Purchases -->
+    <section id="viewPurchases" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>المشتريات</h3>
+        <div style="display:flex;gap:8px"><button id="btnNewPurchase" class="btn primary">سجل مشتريات</button></div>
+      </div>
+      <div id="purchasesList" style="margin-top:12px"></div>
+
+      <div id="purchaseForm" class="hidden" style="margin-top:12px">
+        <h4>نموذج مشتريات</h4>
+        <div id="purchaseLines"></div>
+        <div style="margin-top:8px"><button id="btnAddPurchaseLine" class="btn">إضافة سطر</button> <button id="btnSavePurchase" class="btn primary">حفظ</button> <button id="btnCancelPurchase" class="btn">إلغاء</button></div>
+      </div>
+    </section>
+
+    <!-- Expenses -->
+    <section id="viewExpenses" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>المصروفات</h3>
+        <div><button id="btnNewExpense" class="btn primary">تسجيل مصروف</button></div>
+      </div>
+      <div id="expensesList" style="margin-top:12px"></div>
+
+      <div id="expenseForm" class="hidden" style="margin-top:12px">
+        <h4>نموذج مصروف</h4>
+        <div class="form-row"><label>البند</label><input id="exp_cat"></div>
+        <div class="form-row"><label>المبلغ</label><input id="exp_amount" type="number" step="0.01"></div>
+        <div class="form-row"><label>ملاحظات</label><input id="exp_notes"></div>
+        <div style="margin-top:8px"><button id="btnSaveExpense" class="btn primary">حفظ</button> <button id="btnCancelExpense" class="btn">إلغاء</button></div>
+      </div>
+    </section>
+
+    <!-- Reports -->
+    <section id="viewReports" class="card hidden">
+      <h3>تقارير</h3>
+      <div id="reportContent" style="margin-top:12px"></div>
+    </section>
+
+    <!-- Backup -->
+    <section id="viewBackup" class="card hidden">
+      <h3>استيراد/تصدير/نسخ احتياطي</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btnExportJSON" class="btn">تصدير JSON</button>
+        <button id="btnImportJSON" class="btn">استيراد JSON</button>
+        <input id="fileInput" type="file" accept=".json" class="hidden">
+        <button id="btnClearDB" class="btn danger">حذف كل البيانات</button>
+      </div>
+      <div class="muted" style="margin-top:8px">يمكنك رفع ملف JSON هنا لاستعادة بيانات سابقة.</div>
+    </section>
+
+    <!-- Settings -->
+    <section id="viewSettings" class="card hidden">
+      <h3>إعدادات</h3>
+      <div class="form-row"><label>تغيير كلمة المرور</label><input id="newPassword" type="password" placeholder="كلمة مرور جديدة"></div>
+      <div style="margin-top:8px"><button id="btnChangePassword" class="btn primary">حفظ</button></div>
+      <div class="muted" style="margin-top:8px">ملاحظة: كلمة المرور مخزنة بصورة مشفّرة محليًا في IndexedDB.</div>
+    </section>
+
+  </main>
+
+  <footer class="muted">حفظ الملف كـ index.html وارفعه على GitHub — أو اطلب مني أجهز لك ZIP جاهز للرفع.</footer>
+</div>
+
+<script>
+/* =========================
+  نظام متكامل في ملف واحد
+  - IndexedDB storage
+  - Manager auth (hash SHA-256)
+  - Items, Sales, Purchases, Expenses
+  - Reports, Export/Import JSON & CSV
+  ========================= */
+
+(() => {
+  // ---------- IndexedDB helper (small wrapper) ----------
+  const DB_NAME = 'mgr_accounts_db_v1';
+  const DB_VERSION = 1;
+  let db = null;
+  function openDB(){
+    return new Promise((res, rej) => {
+      if(db) return res(db);
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const idb = e.target.result;
+        if(!idb.objectStoreNames.contains('meta')) idb.createObjectStore('meta', {keyPath:'k'});
+        if(!idb.objectStoreNames.contains('items')) idb.createObjectStore('items', {keyPath:'id', autoIncrement:true});
+        if(!idb.objectStoreNames.contains('sales')) idb.createObjectStore('sales', {keyPath:'id', autoIncrement:true});
+        if(!idb.objectStoreNames.contains('purchases')) idb.createObjectStore('purchases', {keyPath:'id', autoIncrement:true});
+        if(!idb.objectStoreNames.contains('expenses')) idb.createObjectStore('expenses', {keyPath:'id', autoIncrement:true});
+      };
+      req.onsuccess = (e) => { db = e.target.result; res(db); };
+      req.onerror = (e) => rej(e.target.error);
+    });
+  }
+  function tx(storeName, mode='readonly'){ return openDB().then(database => database.transaction(storeName, mode).objectStore(storeName)); }
+  async function getAll(storeName){ const os = await tx(storeName); return new Promise((res,rej)=>{ const r = os.getAll(); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+  async function getOne(storeName, key){ const os = await tx(storeName); return new Promise((res,rej)=>{ const r = os.get(key); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+  async function putOne(storeName, val){ return new Promise(async (res,rej)=>{ const db = await openDB(); const t = db.transaction(storeName, 'readwrite'); const s = t.objectStore(storeName); const r = s.put(val); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+  async function addOne(storeName, val){ return new Promise(async (res,rej)=>{ const db = await openDB(); const t = db.transaction(storeName, 'readwrite'); const s = t.objectStore(storeName); const r = s.add(val); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+  async function delOne(storeName, key){ const db = await openDB(); return new Promise((res,rej)=>{ const t = db.transaction(storeName, 'readwrite'); const s = t.objectStore(storeName); const r = s.delete(key); r.onsuccess = ()=>res(true); r.onerror = ()=>rej(r.error); }); }
+  async function clearStore(storeName){ const db = await openDB(); return new Promise((res,rej)=>{ const t = db.transaction(storeName,'readwrite'); const s = t.objectStore(storeName); const r = s.clear(); r.onsuccess = ()=>res(true); r.onerror = ()=>rej(r.error); }); }
+
+  // ---------- Crypto helper (SHA256 hex) ----------
+  async function sha256hex(text){
+    const enc = new TextEncoder();
+    const data = enc.encode(text);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    const arr = Array.from(new Uint8Array(digest));
+    return arr.map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+
+  // ---------- Initial setup / default manager ----------
+  async function ensureMeta(){
+    await openDB();
+    const m = await getOne('meta', 'manager');
+    if(!m){
+      const defaultHash = await sha256hex('admin123');
+      await putOne('meta', {k:'manager', username: 'admin', passwordHash: defaultHash});
+      console.info('Manager created: admin / admin123 (غيّرها فورًا)');
+    }
+  }
+
+  // ---------- UI helpers ----------
+  const $ = id => document.getElementById(id);
+  function show(el){ el.classList.remove('hidden'); }
+  function hide(el){ el.classList.add('hidden'); }
+  function t(msg){ alert(msg); } // simple toast
+  function format(n){ return (+n).toFixed(2); }
+  function downloadFile(content, filename, mime='text/plain'){ const blob = new Blob([content], {type:mime}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
+
+  // ---------- Navigation & Auth ----------
+  const navMap = {
+    navDashboard: 'viewDashboard',
+    navItems: 'viewItems',
+    navSales: 'viewSales',
+    navPurchases: 'viewPurchases',
+    navExpenses: 'viewExpenses',
+    navReports: 'viewReports',
+    navBackup: 'viewBackup',
+    navSettings: 'viewSettings'
+  };
+  Object.keys(navMap).forEach(btnId => {
+    const b = $(btnId);
+    b && b.addEventListener('click', ()=> showView(navMap[btnId]));
+  });
+  $('btnLogout').addEventListener('click', ()=> { logout(); });
+
+  function hideAllViews(){ Array.from(document.querySelectorAll('main section')).forEach(s => { if(s.id !== 'loginCard') hide(s); }); }
+  function showView(viewId){
+    hideAllViews();
+    if(viewId==='viewDashboard') renderDashboard();
+    if(viewId==='viewItems') renderItems();
+    if(viewId==='viewSales') renderSales();
+    if(viewId==='viewPurchases') renderPurchases();
+    if(viewId==='viewExpenses') renderExpenses();
+    if(viewId==='viewReports') renderReports();
+    $(viewId).classList.remove('hidden');
+  }
+
+  async function login(password){
+    const meta = await getOne('meta', 'manager');
+    if(!meta) return false;
+    const h = await sha256hex(password||'');
+    if(h === meta.passwordHash){
+      sessionStorage.setItem('mgr_logged_in','1');
+      showMainAfterLogin();
+      t('تم تسجيل الدخول');
+      return true;
+    }
+    t('كلمة المرور خاطئة');
+    return false;
+  }
+  function logout(){
+    sessionStorage.removeItem('mgr_logged_in');
+    hide($('mainArea'));
+    show($('loginCard'));
+    hide($('btnLogout'));
+  }
+  function showMainAfterLogin(){
+    hide($('loginCard'));
+    show($('mainArea'));
+    show($('btnLogout'));
+    showView('viewDashboard');
+  }
+
+  // ---------- Event bindings for login/init ----------
+  $('btnLogin').addEventListener('click', async ()=> {
+    const p = $('pwdInput').value.trim();
+    if(!p) return t('ادخل كلمة المرور');
+    await openDB();
+    await ensureMeta();
+    await login(p);
+    $('pwdInput').value = '';
+  });
+  $('btnInit').addEventListener('click', async ()=> {
+    if(!confirm('سيتم تهيئة قاعدة البيانات وإضافة مدير افتراضي (admin/admin123). موافق؟')) return;
+    await openDB();
+    await ensureMeta();
+    t('تم التهيئة. استخدم admin/admin123 لتسجيل الدخول ثم غيّر كلمة المرور.');
+  });
+
+  // If already logged
+  (async ()=> { await openDB(); await ensureMeta(); if(sessionStorage.getItem('mgr_logged_in')) showMainAfterLogin(); })();
+
+  // ---------- Items CRUD ----------
+  async function renderItems(){
+    const items = await getAll('items');
+    let html = '<table><thead><tr><th>#</th><th>الاسم</th><th>كود</th><th>المخزون</th><th>سعر</th><th>حدث</th></tr></thead><tbody>';
+    items.forEach(it => {
+      html += `<tr><td>${it.id}</td><td>${escapeHtml(it.name)}</td><td>${escapeHtml(it.code||'')}</td><td>${it.stock||0}</td><td>${format(it.price||0)}</td><td>
+        <button class="btn" data-id="${it.id}" data-action="editItem">تعديل</button>
+        <button class="btn danger" data-id="${it.id}" data-action="delItem">حذف</button>
+      </td></tr>`;
+    });
+    html += '</tbody></table>';
+    $('itemsTable').innerHTML = html;
+    hide($('itemForm'));
+    // attach handlers
+    Array.from(document.querySelectorAll('[data-action="editItem"]')).forEach(b => b.addEventListener('click', async (e)=>{
+      const id = parseInt(e.target.dataset.id);
+      const it = await getOne('items', id);
+      if(!it) return t('غير موجود');
+      $('itemFormTitle').textContent = 'تعديل صنف';
+      $('it_name').value = it.name; $('it_code').value = it.code||''; $('it_cat').value = it.category||''; $('it_brand').value = it.brand||''; $('it_cost').value = it.cost||0; $('it_price').value = it.price||0; $('it_stock').value = it.stock||0; $('it_threshold').value = it.threshold||0; $('it_meta').value = it.meta||'';
+      $('itemForm').dataset.editing = id;
+      show($('itemForm'));
+    }));
+    Array.from(document.querySelectorAll('[data-action="delItem"]')).forEach(b => b.addEventListener('click', async (e)=>{
+      const id = parseInt(e.target.dataset.id);
+      if(!confirm('تأكيد حذف الصنف؟')) return;
+      await delOne('items', id);
+      await renderItems();
+      t('تم الحذف');
+    }));
+  }
+  $('btnAddItem').addEventListener('click', ()=>{ $('itemFormTitle').textContent='إضافة صنف'; $('itemForm').dataset.editing=''; Array.from(['it_name','it_code','it_cat','it_brand','it_cost','it_price','it_stock','it_threshold','it_meta']).forEach(id=>$(id).value=''); show($('itemForm')); });
+  $('btnCancelItem').addEventListener('click', ()=> hide($('itemForm')));
+  $('btnSaveItem').addEventListener('click', async ()=>{
+    const payload = {
+      name: $('it_name').value.trim(),
+      code: $('it_code').value.trim(),
+      category: $('it_cat').value.trim(),
+      brand: $('it_brand').value.trim(),
+      cost: parseFloat($('it_cost').value)||0,
+      price: parseFloat($('it_price').value)||0,
+      stock: parseInt($('it_stock').value)||0,
+      threshold: parseInt($('it_threshold').value)||0,
+      meta: $('it_meta').value.trim()
+    };
+    if(!payload.name) return t('ادخل اسم الصنف');
+    const editing = $('itemForm').dataset.editing;
+    if(editing){
+      payload.id = parseInt(editing);
+      await putOne('items', payload);
+      t('تم التعديل');
+    } else {
+      await addOne('items', payload);
+      t('تم الإضافة');
+    }
+    await renderItems();
+  });
+  $('btnExportItems').addEventListener('click', async ()=>{
+    const items = await getAll('items');
+    let csv = 'id,code,name,stock,price,cost,threshold,meta\\n';
+    items.forEach(i => csv += `${i.id},"${(i.code||'').replace(/"/g,'""')}","${(i.name||'').replace(/"/g,'""')}",${i.stock||0},${i.price||0},${i.cost||0},${i.threshold||0},"${(i.meta||'').replace(/"/g,'""')}"\\n`);
+    downloadFile(csv,'items.csv','text/csv');
+  });
+
+  // ---------- Sales ----------
+  $('btnNewSale').addEventListener('click', async ()=>{
+    $('saleLines').innerHTML = ''; addSaleLine(); show($('saleForm'));
+  });
+  $('btnAddSaleLine').addEventListener('click', addSaleLine);
+  function addSaleLine(){
+    const container = $('saleLines');
+    const div = document.createElement('div'); div.style.display='flex'; div.style.gap='8px'; div.style.marginTop='8px';
+    div.innerHTML = `<select class="sale-item"></select><input class="sale-qty" type="number" value="1" style="width:80px"/><input class="sale-price" type="number" step="0.01" value="0" style="width:120px"/><button class="btn danger">حذف</button>`;
+    container.appendChild(div);
+    div.querySelector('button').addEventListener('click', ()=> div.remove());
+    populateSelect(div.querySelector('.sale-item'));
+  }
+  async function populateSelect(selectEl){
+    const items = await getAll('items');
+    selectEl.innerHTML = items.map(it=>`<option value="${it.id}">${escapeHtml(it.name)} (المخزون:${it.stock||0})</option>`).join('');
+  }
+  $('btnCancelSale').addEventListener('click', ()=> hide($('saleForm')));
+  $('btnSaveSale').addEventListener('click', async ()=>{
+    const lines = Array.from(document.querySelectorAll('#saleLines > div')).map(d=>{
+      return { item_id: parseInt(d.querySelector('.sale-item').value), qty: parseInt(d.querySelector('.sale-qty').value)||1, price: parseFloat(d.querySelector('.sale-price').value)||0 };
+    });
+    if(lines.length===0) return t('أضف صفًا للمبيعات');
+    const total = lines.reduce((s,l)=> s + l.qty * l.price, 0);
+    const sale = { date: new Date().toISOString(), total, paid: total, lines };
+    const id = await addOne('sales', sale);
+    // update stock
+    for(const l of lines){
+      const it = await getOne('items', l.item_id);
+      if(it){ it.stock = Math.max(0, (it.stock||0) - l.qty); await putOne('items', it); }
+    }
+    t('تم تسجيل البيع (#' + id + ')');
+    hide($('saleForm'));
+    renderSales();
+    renderItems();
+  });
+  async function renderSales(){
+    const sales = await getAll('sales');
+    let html = '<table><thead><tr><th>#</th><th>التاريخ</th><th>المجموع</th><th>سطر</th></tr></thead><tbody>';
+    for(const s of sales.slice().reverse()){
+      html += `<tr><td>${s.id}</td><td>${(new Date(s.date)).toLocaleString()}</td><td>${format(s.total)}</td><td>${s.lines.map(l=>'('+l.qty+'x#'+l.item_id+')').join(',')}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    $('salesList').innerHTML = html;
+  }
+  $('btnExportSales').addEventListener('click', async ()=>{
+    const sales = await getAll('sales');
+    let csv = 'id,date,total,paid\\n';
+    sales.forEach(s=> csv += `${s.id},"${s.date}",${s.total},${s.paid}\\n`);
+    downloadFile(csv,'sales.csv','text/csv');
+  });
+
+  // ---------- Purchases ----------
+  $('btnNewPurchase').addEventListener('click', ()=> { $('purchaseLines').innerHTML=''; addPurchaseLine(); show($('purchaseForm')); });
+  $('btnAddPurchaseLine').addEventListener('click', addPurchaseLine);
+  function addPurchaseLine(){
+    const container = $('purchaseLines');
+    const div = document.createElement('div'); div.style.display='flex'; div.style.gap='8px'; div.style.marginTop='8px';
+    div.innerHTML = `<select class="purchase-item"></select><input class="purchase-qty" type="number" value="1" style="width:80px"/><input class="purchase-price" type="number" step="0.01" value="0" style="width:120px"/><button class="btn danger">حذف</button>`;
+    container.appendChild(div);
+    div.querySelector('button').addEventListener('click', ()=> div.remove());
+    populateSelect(div.querySelector('.purchase-item'));
+  }
+  $('btnCancelPurchase').addEventListener('click', ()=> hide($('purchaseForm')));
+  $('btnSavePurchase').addEventListener('click', async ()=>{
+    const lines = Array.from(document.querySelectorAll('#purchaseLines > div')).map(d=> ({ item_id: parseInt(d.querySelector('.purchase-item').value), qty: parseInt(d.querySelector('.purchase-qty').value)||1, price: parseFloat(d.querySelector('.purchase-price').value)||0 }));
+    if(lines.length===0) return t('أضف سطرًا للمشتريات');
+    const total = lines.reduce((s,l)=> s + l.qty * l.price, 0);
+    const p = { date: new Date().toISOString(), total, lines };
+    const id = await addOne('purchases', p);
+    for(const l of lines){
+      const it = await getOne('items', l.item_id);
+      if(it){ it.stock = (it.stock||0) + l.qty; await putOne('items', it); }
+    }
+    t('تم تسجيل المشتريات (#' + id + ')');
+    hide($('purchaseForm'));
+    renderPurchases();
+    renderItems();
+  });
+  async function renderPurchases(){
+    const ps = await getAll('purchases');
+    let html = '<table><thead><tr><th>#</th><th>التاريخ</th><th>المجموع</th></tr></thead><tbody>';
+    ps.slice().reverse().forEach(p => html += `<tr><td>${p.id}</td><td>${(new Date(p.date)).toLocaleString()}</td><td>${format(p.total)}</td></tr>`);
+    html += '</tbody></table>';
+    $('purchasesList').innerHTML = html;
+  }
+
+  // ---------- Expenses ----------
+  $('btnNewExpense').addEventListener('click', ()=> show($('expenseForm')));
+  $('btnCancelExpense').addEventListener('click', ()=> hide($('expenseForm')));
+  $('btnSaveExpense').addEventListener('click', async ()=>{
+    const cat = $('exp_cat').value.trim(); const amt = parseFloat($('exp_amount').value)||0; const notes = $('exp_notes').value.trim();
+    if(!cat || amt<=0) return t('أكمل الحقول');
+    const id = await addOne('expenses', { date: new Date().toISOString(), amount: amt, category: cat, notes });
+    t('تم حفظ المصروف (#'+id+')');
+    hide($('expenseForm'));
+    renderExpenses();
+  });
+  async function renderExpenses(){
+    const ex = await getAll('expenses');
+    let html = '<table><thead><tr><th>#</th><th>التاريخ</th><th>البند</th><th>المبلغ</th></tr></thead><tbody>';
+    ex.slice().reverse().forEach(e => html += `<tr><td>${e.id}</td><td>${(new Date(e.date)).toLocaleDateString()}</td><td>${escapeHtml(e.category)}</td><td>${format(e.amount)}</td></tr>`);
+    html += '</tbody></table>';
+    $('expensesList').innerHTML = html;
+  }
+
+  // ---------- Reports ----------
+  async function renderReports(){
+    const sales = await getAll('sales'); const purchases = await getAll('purchases'); const expenses = await getAll('expenses'); const items = await getAll('items');
+    const totalSales = sales.reduce((s,x)=> s + (+x.total||0), 0);
+    const totalPurchases = purchases.reduce((s,x)=> s + (+x.total||0), 0);
+    const totalExpenses = expenses.reduce((s,x)=> s + (+x.amount||0), 0);
+    const lowStock = items.filter(i => (i.stock||0) <= (i.threshold||0));
+    // best selling (by quantity)
+    const soldMap = {};
+    sales.forEach(s => (s.lines||[]).forEach(l => soldMap[l.item_id] = (soldMap[l.item_id]||0) + (l.qty||0)));
+    const best = Object.keys(soldMap).map(id=> ({ id: +id, qty: soldMap[id] })).sort((a,b)=>b.qty-a.qty).slice(0,10);
+    const bestHtml = best.map(b=> { const it = items.find(x=>x.id===b.id); return `<tr><td>${escapeHtml(it? it.name : ('#'+b.id))}</td><td>${b.qty}</td></tr>`; }).join('');
+    let html = `<div class="grid"><div class="card"><h4>إجمالي المبيعات</h4><div style="font-size:18px">${format(totalSales)}</div></div><div class="card"><h4>إجمالي المشتريات</h4><div style="font-size:18px">${format(totalPurchases)}</div></div><div class="card"><h4>إجمالي المصروفات</h4><div style="font-size:18px">${format(totalExpenses)}</div></div></div>
+      <hr><h4>أصناف منخفضة المخزون</h4><table><thead><tr><th>الاسم</th><th>المخزون</th><th>الحد</th></tr></thead><tbody>${lowStock.map(i=>`<tr><td>${escapeHtml(i.name)}</td><td>${i.stock||0}</td><td>${i.threshold||0}</td></tr>`).join('')}</tbody></table>
+      <hr><h4>الأكثر مبيعًا</h4><table><thead><tr><th>الصنف</th><th>الكمية</th></tr></thead><tbody>${bestHtml}</tbody></table>
+      <div style="margin-top:8px"><button id="btnExportFullCSV" class="btn">تصدير CSV كامل</button></div>`;
+    $('reportContent').innerHTML = html;
+    $('btnExportFullCSV').addEventListener('click', exportFullCSV);
+  }
+  async function exportFullCSV(){
+    const items = await getAll('items'); const sales = await getAll('sales'); const purchases = await getAll('purchases'); const expenses = await getAll('expenses');
+    let rows = [];
+    rows.push('Items:'); rows.push('id,code,name,stock,price,cost,threshold,meta');
+    items.forEach(i=> rows.push(`${i.id},"${(i.code||'').replace(/"/g,'""')}","${(i.name||'').replace(/"/g,'""')}",${i.stock||0},${i.price||0},${i.cost||0},${i.threshold||0},"${(i.meta||'').replace(/"/g,'""')}"`));
+    rows.push(''); rows.push('Sales:'); rows.push('id,date,total,paid,lines');
+    sales.forEach(s=> rows.push(`${s.id},"${s.date}",${s.total},${s.paid},"${JSON.stringify(s.lines).replace(/"/g,'""')}"`));
+    rows.push(''); rows.push('Purchases:'); rows.push('id,date,total,lines');
+    purchases.forEach(p=> rows.push(`${p.id},"${p.date}",${p.total},"${JSON.stringify(p.lines).replace(/"/g,'""')}"`));
+    rows.push(''); rows.push('Expenses:'); rows.push('id,date,category,amount,notes');
+    expenses.forEach(e=> rows.push(`${e.id},"${e.date}","${(e.category||'').replace(/"/g,'""')}",${e.amount},"${(e.notes||'').replace(/"/g,'""')}"`));
+    downloadFile(rows.join('\\n'), 'report_full.csv', 'text/csv');
+  }
+
+  // ---------- Backup / Import ----------
+  $('btnExportJSON').addEventListener('click', async ()=>{
+    const meta = await getOne('meta','manager'); const items = await getAll('items'); const sales = await getAll('sales'); const purchases = await getAll('purchases'); const expenses = await getAll('expenses');
+    const data = { meta, items, sales, purchases, expenses, exportedAt: new Date().toISOString() };
+    downloadFile(JSON.stringify(data, null, 2), 'backup_mgr_system.json', 'application/json');
+  });
+  $('btnImportJSON').addEventListener('click', ()=> $('fileInput').click());
+  $('fileInput').addEventListener('change', async (ev)=>{
+    const f = ev.target.files[0]; if(!f) return;
+    const txt = await f.text(); try {
+      const data = JSON.parse(txt);
+      if(!confirm('سيتم استبدال البيانات المحلية بالملف المستورد. تأكيد؟')) return;
+      // clear stores
+      await clearStore('items'); await clearStore('sales'); await clearStore('purchases'); await clearStore('expenses');
+      // restore
+      if(data.items) for(const it of data.items) { delete it.id; await addOne('items', it); }
+      if(data.sales) for(const s of data.sales) { delete s.id; await addOne('sales', s); }
+      if(data.purchases) for(const p of data.purchases) { delete p.id; await addOne('purchases', p); }
+      if(data.expenses) for(const e of data.expenses) { delete e.id; await addOne('expenses', e); }
+      if(data.meta) await putOne('meta', data.meta);
+      t('تم الاستيراد. سيعاد التحميل.');
+      location.reload();
+    } catch(err){ t('ملف غير صالح'); console.error(err); }
+  });
+  $('btnClearDB').addEventListener('click', async ()=> {
+    if(!confirm('حذف كل البيانات المحلية (لا يمكن استرجاعها)؟')) return;
+    await clearStore('items'); await clearStore('sales'); await clearStore('purchases'); await clearStore('expenses');
+    t('تم الحذف'); renderDashboard();
+  });
+
+  // ---------- Settings ----------
+  $('btnChangePassword').addEventListener('click', async ()=>{
+    const np = $('newPassword').value.trim();
+    if(np.length < 4) return t('كلمة المرور يجب أن تكون 4 أحرف على الأقل');
+    const h = await sha256hex(np);
+    await putOne('meta', { k:'manager', username:'admin', passwordHash: h });
+    $('newPassword').value = '';
+    t('تم تغيير كلمة المرور');
+  });
+
+  // ---------- Dashboard render ----------
+  async function renderDashboard(){
+    const items = await getAll('items'); const sales = await getAll('sales'); const purchases = await getAll('purchases'); const expenses = await getAll('expenses');
+    const itemsCount = items.length;
+    const lowStock = items.filter(i => (i.stock||0) <= (i.threshold||0)).length;
+    const totalSales = sales.reduce((s,x)=> s + (+x.total||0), 0);
+    const totalExpenses = expenses.reduce((s,x)=> s + (+x.amount||0), 0);
+    $('dashCards').innerHTML = `<div class="card"><h4>الأصناف</h4><div style="font-size:18px">${itemsCount}</div></div>
+      <div class="card"><h4>نواقص المخزون</h4><div style="font-size:18px">${lowStock}</div></div>
+      <div class="card"><h4>إجمالي المبيعات</h4><div style="font-size:18px">${format(totalSales)}</div></div>
+      <div class="card"><h4>إجمالي المصروفات</h4><div style="font-size:18px">${format(totalExpenses)}</div></div>`;
+  }
+
+  // ---------- Utilities ----------
+  function escapeHtml(s){ if(!s) return ''; return s.toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  // minimal putAll helper for meta store
+  async function putMeta(key, obj){ obj.k = key; return await putOne('meta', obj); }
+
+  // ---------- Small startup renders ----------
+  async function startupRenders(){
+    await renderDashboard();
+    await renderItems();
+    await renderSales();
+    await renderPurchases();
+    await renderExpenses();
+    await renderReports();
+  }
+
+  // When login-success or page load if already logged -> show main & render
+  (async ()=> {
+    await openDB();
+    await ensureMeta();
+    if(sessionStorage.getItem('mgr_logged_in')){
+      showMainAfterLogin();
+      await startupRenders();
+    }
+  })();
+
+  // After actions that change data, call these where needed
+  async function renderSales(){ // redefined earlier; ensure existence
+    const sales = await getAll('sales');
+    let html = '<table><thead><tr><th>#</th><th>التاريخ</th><th>المجموع</th><th>تفاصيل</th></tr></thead><tbody>';
+    for(const s of sales.slice().reverse()){
+      html += `<tr><td>${s.id}</td><td>${(new Date(s.date)).toLocaleString()}</td><td>${format(s.total)}</td><td>${escapeHtml(JSON.stringify(s.lines||[]))}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    $('salesList').innerHTML = html;
+  }
+  async function renderPurchases(){ const ps = await getAll('purchases'); let html = '<table><thead><tr><th>#</th><th>التاريخ</th><th>المجموع</th></tr></thead><tbody>'; ps.slice().reverse().forEach(p=> html += `<tr><td>${p.id}</td><td>${(new Date(p.date)).toLocaleString()}</td><td>${format(p.total)}</td></tr>`); html += '</tbody></table>'; $('purchasesList').innerHTML = html; }
+  async function renderExpenses(){ const ex = await getAll('expenses'); let html = '<table><thead><tr><th>#</th><th>التاريخ</th><th>البند</th><th>المبلغ</th></tr></thead><tbody>'; ex.slice().reverse().forEach(e=> html += `<tr><td>${e.id}</td><td>${(new Date(e.date)).toLocaleDateString()}</td><td>${escapeHtml(e.category)}</td><td>${format(e.amount)}</td></tr>`); html += '</tbody></table>'; $('expensesList').innerHTML = html; }
+
+  // ensure render calls when views open
+  document.querySelectorAll('[id^="nav"]').forEach(b => b.addEventListener('click', async ()=> { await startupRenders(); }));
+  // update after modifying data
+  window.addEventListener('focus', async ()=> { if(sessionStorage.getItem('mgr_logged_in')) await startupRenders(); });
+
+  // small keyboard shortcut: Enter on login
+  $('pwdInput').addEventListener('keydown', (e)=> { if(e.key==='Enter') $('btnLogin').click(); });
+
+  // helper to escape double quotes for CSV (used earlier)
+  // End of IIFE
+})();
+
+</script>
+</body>
+</html>
